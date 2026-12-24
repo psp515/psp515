@@ -1,11 +1,14 @@
 ---
 /**
  * Pinned scroll story: one LED matrix whose pixels rearrange from scene to
- * scene as the page scrolls. Without JS, with reduced motion, or on very short
- * screens the same scenes render as a plain list with static pictures — the
- * switch is entirely in CSS (see "scroll story" in global.css).
+ * scene as the page scrolls. Left alone it moves on by itself, up to the last
+ * scene. Without JS, with reduced motion, or on very short screens the same
+ * scenes render as a plain list with static pictures — the switch is entirely
+ * in CSS (see "scroll story" in global.css).
  */
 import type { Lang } from "../data/types";
+import { player } from "../data/icons";
+import { playLabel } from "../data/profile";
 import { story, storyHead, storySkip } from "../data/story";
 import { withBase } from "../lib/paths";
 import { shapePaths, SIZE } from "../lib/pixels";
@@ -37,6 +40,10 @@ const { lang } = Astro.props;
       <div class="steps" aria-hidden="true">
         {story.map((s) => <i data-kind={s.kind}><b></b></i>)}
       </div>
+      <button class="auto" type="button">
+        <span class="when-off"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={player.play} /><span>{playLabel.play[lang]}</span></span>
+        <span class="when-on"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={player.pause} /><span>{playLabel.pause[lang]}</span></span>
+      </button>
       <a href={withBase(import.meta.env.BASE_URL, lang, "timeline")}>{storySkip[lang]}</a>
     </div>
   </div>
@@ -101,14 +108,17 @@ const { lang } = Astro.props;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    /** Scene position from scroll: 0 = first scene, scenes-1 = last. */
+    const LAST = scenes.length - 1;
+    const travel = () => section.offsetHeight - stage.offsetHeight;
+    /** Pixels scrolled since the story got pinned; negative before that. */
+    const scrolled = () => (parseFloat(getComputedStyle(stage).top) || 0) - section.getBoundingClientRect().top;
+    /** Scene position from scroll: 0 = first scene, LAST = last. */
     function position() {
-      const travel = section.offsetHeight - stage.offsetHeight;
-      const top = parseFloat(getComputedStyle(stage).top) || 0;
-      const p = clamp((top - section.getBoundingClientRect().top) / travel);
+      const p = clamp(scrolled() / travel());
       // half a scene of rest at both ends
-      return Math.min(scenes.length - 1, Math.max(0, p * scenes.length - 0.5));
+      return Math.min(LAST, Math.max(0, p * scenes.length - 0.5));
     }
+    const scrollFor = (i: number) => window.scrollY - scrolled() + ((i + 0.5) / scenes.length) * travel();
 
     function draw(pos: number, now: number) {
       const cell = size / SIZE;
@@ -159,13 +169,79 @@ const { lang } = Astro.props;
       steps.forEach((el, i) => el.style.setProperty("--on", clamp(pos - i + 0.5).toFixed(3)));
     }
 
+    // ---- playback: once the story is in place its scenes change by
+    // themselves and stop at the last one. Scrolling, touching or typing takes
+    // over; the walk goes on when the page has been still for a whole read.
+    const STRIDE = 1800; // ms from one scene to the next
+    const button = section.querySelector<HTMLButtonElement>(".auto")!;
+    const rests = scenes.map((s) => {
+      const words = s.querySelector(".scene-copy")!.textContent!.trim().split(/\s+/).length;
+      return Math.min(6000, 1500 + words * 120);
+    });
+    let playing = false;
+    let still = 0; // ms since the page last moved
+    let held = false; // a finger rests on the screen
+    let at = window.scrollY; // where we last saw the page
+    let move: { from: number; to: number; time: number; length: number } | null = null;
+
+    function setPlaying(on: boolean) {
+      playing = on;
+      section.classList.toggle("is-playing", on);
+      hold();
+    }
+    function hold() {
+      move = null;
+      still = 0;
+    }
+    function advance(dt: number) {
+      if (Math.abs(window.scrollY - at) > 3) hold(); // moved by someone else
+      if (playing && move) {
+        move.time += dt;
+        const t = clamp(move.time / move.length);
+        const eased = (1 - Math.cos(t * Math.PI)) / 2;
+        window.scrollTo({ top: move.from + (move.to - move.from) * eased, behavior: "instant" });
+        if (t === 1) hold();
+      } else if (playing && !held && scrolled() > stage.offsetHeight * -0.15) {
+        // a picture that has all but arrived counts as the one being read
+        const next = Math.floor(position() + 0.2) + 1;
+        still += dt;
+        if (next > LAST) setPlaying(false);
+        else if (still > rests[next - 1]) {
+          const from = window.scrollY;
+          const to = scrollFor(next);
+          move = { from, to, time: 0, length: STRIDE * Math.max(0.6, ((to - from) / travel()) * scenes.length) };
+        }
+      }
+      at = window.scrollY;
+    }
+
+    button.addEventListener("click", () => {
+      if (playing) return setPlaying(false);
+      setPlaying(true);
+      if (position() < LAST - 0.2) {
+        still = Infinity; // asked to play: go right away
+      } else {
+        at = scrollFor(0); // from the top again
+        window.scrollTo({ top: at, behavior: "instant" });
+        shown = -1;
+      }
+    });
+    for (const type of ["wheel", "keydown"]) window.addEventListener(type, hold, { passive: true });
+    for (const type of ["touchstart", "touchend", "touchcancel"] as const) {
+      window.addEventListener(type, (e) => {
+        held = e.touches.length > 0;
+        hold();
+      }, { passive: true });
+    }
+
     function tick(now: number) {
       frame = 0;
       if (!visible || document.hidden || !live()) return;
-      const goal = position();
       // light smoothing so wheel notches don't show; snaps on the first frame
       const dt = Math.min(64, now - last);
       last = now;
+      advance(dt);
+      const goal = position();
       shown = shown < 0 ? goal : shown + (goal - shown) * (1 - Math.exp(-dt / 95));
       if (Math.abs(goal - shown) < 0.0005) shown = goal;
       draw(shown, now);
@@ -178,6 +254,7 @@ const { lang } = Astro.props;
 
     readPalette();
     resize();
+    setPlaying(true);
     new ResizeObserver(() => {
       resize();
       wake();
