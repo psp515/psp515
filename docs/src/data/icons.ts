@@ -51,6 +51,12 @@ export const ui = {
 
 export type UiKey = keyof typeof ui;
 
+/** Solid player glyphs — viewBox is always 0 0 24 24. */
+export const player = {
+  play: `<path d="M7 4.6v14.8a1 1 0 0 0 1.5.86l12-7.4a1 1 0 0 0 0-1.72l-12-7.4A1 1 0 0 0 7 4.6z"/>`,
+  pause: `<rect x="5.5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14" y="4" width="4.5" height="16" rx="1.2"/>`,
+} as const;
+
 /** Off-hours icons — viewBox matches the backdrop shape they mirror. */
 export const hobby = {
   asg: backdrop.asg,

@@ -1,0 +1,195 @@
+---
+/**
+ * Pinned scroll story: one LED matrix whose pixels rearrange from scene to
+ * scene as the page scrolls. Without JS, with reduced motion, or on very short
+ * screens the same scenes render as a plain list with static pictures — the
+ * switch is entirely in CSS (see "scroll story" in global.css).
+ */
+import type { Lang } from "../data/types";
+import { story, storyHead, storySkip } from "../data/story";
+import { withBase } from "../lib/paths";
+import { shapePaths, SIZE } from "../lib/pixels";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+---
+
+<section class="story" id="story" style={`--scenes:${story.length}`} aria-labelledby="story-title">
+  <h2 class="sr-only" id="story-title">{storyHead[lang]}</h2>
+  <div class="stage">
+    <canvas class="matrix" aria-hidden="true"></canvas>
+    <ol class="scenes">
+      {story.map((s) => (
+        <li class="scene" data-kind={s.kind} data-shape={s.shape}>
+          <svg class="still" viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
+            {shapePaths(s.shape).map((p) => <path d={p.d} style={`stroke:var(--${p.c})`} />)}
+          </svg>
+          <div class="scene-copy">
+            <h3><span class="yr">{s.year}</span>{s.title[lang]}</h3>
+            <p>{s.text[lang]}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <div class="story-foot">
+      <div class="steps" aria-hidden="true">
+        {story.map((s) => <i data-kind={s.kind}><b></b></i>)}
+      </div>
+      <a href={withBase(import.meta.env.BASE_URL, lang, "timeline")}>{storySkip[lang]}</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { shapes, SIZE, type Pixel, type PixelColor, type ShapeName } from "../lib/pixels";
+
+  const section = document.querySelector<HTMLElement>(".story");
+  const canvas = section?.querySelector<HTMLCanvasElement>(".matrix");
+  const ctx = canvas?.getContext("2d");
+  if (section && canvas && ctx) run(section, canvas, ctx);
+
+  function run(section: HTMLElement, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+    const stage = section.querySelector<HTMLElement>(".stage")!;
+    const scenes = [...section.querySelectorAll<HTMLElement>(".scene")];
+    const steps = [...section.querySelectorAll<HTMLElement>(".steps b")];
+    const pictures = scenes.map((s) => shapes[s.dataset.shape as ShapeName]);
+    const count = Math.max(...pictures.map((p) => p.length));
+
+    // Every scene gets the same number of pixels; smaller pictures double some
+    // up. Sorting along the diagonal makes neighbours travel together.
+    const targets: Pixel[][] = pictures.map((pic) => {
+      const sorted = [...pic].sort((a, b) => a.x + a.y * 0.6 - (b.x + b.y * 0.6));
+      return Array.from({ length: count }, (_, i) => sorted[Math.floor((i * sorted.length) / count)]);
+    });
+    // stable per-pixel randomness: departure time, scatter direction, twinkle phase
+    const seeds = Array.from({ length: count }, (_, i) => {
+      const r = (k: number) => {
+        const s = Math.sin((i + 1) * k) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      return { delay: r(12.9898), angle: r(78.233) * Math.PI * 2, phase: r(37.719) * Math.PI * 2 };
+    });
+
+    type Rgb = [number, number, number];
+    const palette = {} as Record<PixelColor, Rgb>;
+    let edge = "";
+    let size = 0;
+    let shown = -1; // smoothed scene position
+    let frame = 0;
+    let last = 0;
+    let visible = false;
+
+    const live = () => getComputedStyle(canvas).display !== "none";
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    const ease = (t: number) => t * t * (3 - 2 * t);
+
+    function readPalette() {
+      const css = getComputedStyle(document.documentElement);
+      for (const key of ["work", "edu", "project", "life", "ink", "faint"] as PixelColor[]) {
+        const n = parseInt(css.getPropertyValue(`--${key}`).trim().slice(1), 16);
+        palette[key] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+      }
+      edge = css.getPropertyValue("--edge").trim();
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      size = canvas.clientWidth;
+      canvas.width = canvas.height = Math.round(size * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    /** Scene position from scroll: 0 = first scene, scenes-1 = last. */
+    function position() {
+      const travel = section.offsetHeight - stage.offsetHeight;
+      const top = parseFloat(getComputedStyle(stage).top) || 0;
+      const p = clamp((top - section.getBoundingClientRect().top) / travel);
+      // half a scene of rest at both ends
+      return Math.min(scenes.length - 1, Math.max(0, p * scenes.length - 0.5));
+    }
+
+    function draw(pos: number, now: number) {
+      const cell = size / SIZE;
+      const from = Math.min(Math.floor(pos), scenes.length - 1);
+      const to = Math.min(from + 1, scenes.length - 1);
+      // pictures hold still for most of a scene and move in the middle
+      const t = clamp((pos - from - 0.2) / 0.6);
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.fillStyle = edge;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          ctx.moveTo((x + 0.5) * cell + cell * 0.11, (y + 0.5) * cell);
+          ctx.arc((x + 0.5) * cell, (y + 0.5) * cell, cell * 0.11, 0, 7);
+        }
+      }
+      ctx.fill();
+
+      for (let i = 0; i < count; i++) {
+        const a = targets[from][i];
+        const b = targets[to][i];
+        const s = seeds[i];
+        const k = ease(clamp(t * 1.45 - s.delay * 0.45));
+        const lift = Math.sin(k * Math.PI);
+        const x = a.x + (b.x - a.x) * k + Math.cos(s.angle) * lift * 2.4;
+        const y = a.y + (b.y - a.y) * k + Math.sin(s.angle) * lift * 2.4;
+        const ca = palette[a.c];
+        const cb = palette[b.c];
+        const mix = (j: 0 | 1 | 2) => Math.round(ca[j] + (cb[j] - ca[j]) * k);
+        ctx.globalAlpha = 0.86 + 0.14 * Math.sin(now / 620 + s.phase);
+        ctx.fillStyle = `rgb(${mix(0)},${mix(1)},${mix(2)})`;
+        ctx.beginPath();
+        ctx.arc((x + 0.5) * cell, (y + 0.5) * cell, cell * (0.39 - lift * 0.12), 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function layoutCopy(pos: number) {
+      scenes.forEach((el, i) => {
+        const d = i - pos;
+        const o = clamp(1 - (Math.abs(d) - 0.22) / 0.26);
+        el.style.setProperty("--o", o.toFixed(3));
+        el.style.setProperty("--y", `${(d * 56).toFixed(1)}px`);
+      });
+      steps.forEach((el, i) => el.style.setProperty("--on", clamp(pos - i + 0.5).toFixed(3)));
+    }
+
+    function tick(now: number) {
+      frame = 0;
+      if (!visible || document.hidden || !live()) return;
+      const goal = position();
+      // light smoothing so wheel notches don't show; snaps on the first frame
+      const dt = Math.min(64, now - last);
+      last = now;
+      shown = shown < 0 ? goal : shown + (goal - shown) * (1 - Math.exp(-dt / 95));
+      if (Math.abs(goal - shown) < 0.0005) shown = goal;
+      draw(shown, now);
+      layoutCopy(shown);
+      frame = requestAnimationFrame(tick);
+    }
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+
+    readPalette();
+    resize();
+    new ResizeObserver(() => {
+      resize();
+      wake();
+    }).observe(canvas);
+    new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      if (!visible) shown = -1;
+      wake();
+    }).observe(section);
+    document.addEventListener("visibilitychange", wake);
+    window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", wake);
+    window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", readPalette);
+    new MutationObserver(readPalette).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  }
+</script>

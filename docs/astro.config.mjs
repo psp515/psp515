@@ -6,4 +6,9 @@ export default defineConfig({
   site: "https://psp515.com",
   base: "/",
   trailingSlash: "always",
+  // the projects page was merged into the timeline; keep old links working
+  redirects: {
+    "/projects": "/timeline/",
+    "/pl/projects": "/pl/timeline/",
+  },
 });

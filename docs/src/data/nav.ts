@@ -7,8 +7,8 @@ export interface NavPage {
 }
 
 export const pages: NavPage[] = [
-  { slug: "home", path: "", label: { en: "Timeline", pl: "Oś czasu" } },
-  { slug: "projects", path: "projects", label: { en: "Projects", pl: "Projekty" } },
+  { slug: "home", path: "", label: { en: "Home", pl: "Start" } },
+  { slug: "timeline", path: "timeline", label: { en: "Timeline", pl: "Oś czasu" } },
   { slug: "studies", path: "studies", label: { en: "Studies", pl: "Studia" } },
 ];
 

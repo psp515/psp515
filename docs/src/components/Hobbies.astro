@@ -1,4 +1,8 @@
 ---
+/**
+ * Off-hours list. In Flight.astro's walk each hobby is the text of a cloud over
+ * the sunrise; in the plain list it is a normal section.
+ */
 import type { Lang } from "../data/types";
 import { hobbies } from "../data/hobbies";
 import { offHoursHead } from "../data/profile";
@@ -10,7 +14,7 @@ interface Props {
 const { lang } = Astro.props;
 ---
 
-<section>
+<section class="offhours">
   <div class="sec-head">
     <h2>{offHoursHead.title[lang]}</h2>
     <p>{offHoursHead.sub[lang]}</p>

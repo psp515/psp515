@@ -1,0 +1,19 @@
+---
+/** End of the home page: the way into the timeline. */
+import type { Lang } from "../data/types";
+import { onward } from "../data/story";
+import { withBase } from "../lib/paths";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+---
+
+<section class="onward">
+  <h2>{onward.title[lang]}</h2>
+  <p>{onward.text[lang]}</p>
+  <a class="point" href={withBase(import.meta.env.BASE_URL, lang, "timeline")}>
+    <i aria-hidden="true"></i>{onward.link[lang]}
+  </a>
+</section>

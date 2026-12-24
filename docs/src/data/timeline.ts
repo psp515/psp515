@@ -1,9 +1,10 @@
 import type { TimelineEntry } from "./types";
 
+// Work, studies and projects in one list, oldest first. Sides alternate by
+// position, so order is the only thing to decide when adding an entry.
 export const timeline: TimelineEntry[] = [
   {
     year: 2018,
-    side: "left",
     kind: "life",
     topic: "life/first-book",
     when: { en: "where it started", pl: "tu się zaczęło" },
@@ -28,9 +29,9 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2020,
-    side: "right",
     kind: "project",
     topic: "life/github/signup",
+    minor: true,
     when: { en: "08 · account created", pl: "08 · założone konto" },
     title: { en: "GitHub account", pl: "Konto na GitHubie" },
     org: { en: "github.com/psp515", pl: "github.com/psp515" },
@@ -48,7 +49,6 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2021,
-    side: "left",
     kind: "work",
     topic: "work/tech-sterowniki/intern",
     when: { en: "06 — 08", pl: "06 — 08" },
@@ -62,9 +62,9 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2021,
-    side: "right",
     kind: "edu",
     topic: "edu/agh/bsc",
+    hill: true,
     when: { en: "10 · Year 1", pl: "10 · Rok 1" },
     title: { en: "Computer Science, BSc", pl: "Informatyka, studia inżynierskie" },
     org: { en: "AGH University of Krakow", pl: "AGH w Krakowie" },
@@ -77,35 +77,94 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2022,
-    side: "left",
     kind: "project",
     topic: "project/myprintiverse/init",
     when: { en: "04", pl: "04" },
     title: { en: "MyPrintiverse", pl: "MyPrintiverse" },
-    org: { en: ".NET MAUI · group project", pl: ".NET MAUI · projekt zespołowy" },
+    org: { en: ".NET MAUI · Deve-Lite", pl: ".NET MAUI · Deve-Lite" },
+    group: true,
     text: {
       en: "A mobile app for people with 3D printers — a notebook for filaments and spools. We started with a shared core: base ViewModels, validation, services. I built the filament module. Then it stalled: MAUI was full of bugs back then, and the scope got too big for a small team. First time I saw how little of what you plan actually ships.",
       pl: "Aplikacja mobilna dla ludzi z drukarkami 3D — notatnik na filamenty i szpule. Zaczęliśmy od wspólnego core'u: bazowe ViewModele, walidacje, serwisy. Stworzyłem moduł filamentów. Potem projekt się zatrzymał: MAUI było wtedy pełne błędów, a zakres zrobił się za duży na mały zespół. Pierwszy raz zobaczyłem, jak mało z tego, co się planuje, faktycznie wychodzi.",
     },
-    chips: ["C#", ".NET MAUI"],
+    chips: ["C#", ".NET MAUI", "MVVM"],
+    links: [
+      { label: { en: "repo ↗", pl: "repo ↗" }, href: "https://github.com/Deve-Lite/MyPrintiverse-App" },
+    ],
+  },
+  {
+    year: 2022,
+    kind: "project",
+    topic: "project/practice/2022",
+    minor: true,
+    when: { en: "on the side", pl: "przy okazji" },
+    title: { en: "Algorithms and a first Pico", pl: "Algorytmy i pierwsze Pico" },
+    org: { en: "Small repos", pl: "Małe repozytoria" },
+    repos: [
+      {
+        title: "Algorithms",
+        org: { en: "Python", pl: "Python" },
+        text: {
+          en: "Simple algorithm implementations. Started because I got into algorithms after my first year at AGH UST.",
+          pl: "Proste implementacje algorytmów. Zacząłem, bo wciągnęły mnie algorytmy po pierwszym roku studiów.",
+        },
+        href: "https://github.com/psp515/Algorithms",
+      },
+      {
+        title: "LeetCode",
+        org: { en: "Python", pl: "Python" },
+        text: {
+          en: "LeetCode problems, solved for the same reason — I like algorithms, not just to prep for interviews.",
+          pl: "Zadania z LeetCode, rozwiązywane z tego samego powodu — lubię algorytmy, nie tylko pod rozmowy rekrutacyjne.",
+        },
+        href: "https://github.com/psp515/LeetCode",
+      },
+      {
+        title: "MicroPico",
+        org: { en: "MicroPython · Raspberry Pi Pico", pl: "MicroPython · Raspberry Pi Pico" },
+        text: {
+          en: "First go at MicroPython on a Raspberry Pi Pico. It didn't turn into PSPixel directly, but the idea started here.",
+          pl: "Pierwsze podejście do MicroPythona na Raspberry Pi Pico. Nie przerodziło się wprost w PSPixel, ale pomysł zaczął się tutaj.",
+        },
+        href: "https://github.com/psp515/MicroPico",
+      },
+    ],
   },
   {
     year: 2023,
-    side: "right",
     kind: "project",
     topic: "project/dashboardx/init",
     when: { en: "06", pl: "06" },
     title: { en: "DashboardX", pl: "DashboardX" },
-    org: { en: "Blazor WASM · Go API · group project", pl: "Blazor WASM · API w Go · projekt zespołowy" },
+    org: { en: "Blazor WASM · Go API · Deve-Lite", pl: "Blazor WASM · API w Go · Deve-Lite" },
+    group: true,
     text: {
       en: "My first run at the problem Senswave solves now: connect to your own MQTT brokers, add a device, and set up its controls yourself — buttons, state buttons, sliders. Blazor on the front, Go on the API. This project connected me with Smart Home world.",
       pl: "Pierwsze podejście do tego samego problemu, którym dziś zajmuje się Senswave: podłączasz się do własnych brokerów MQTT, dodajesz urządzenie i sam ustawiasz jego kontrolki — przyciski, przyciski stanu, suwaki. Aplikacja w Blazorze, API w Go. Ten projekt związał mnie ze światem Smart Home.",
     },
-    chips: ["C#", "Blazor", "Go"],
+    chips: ["C#", "Blazor", "Go", "Docker", "MQTT"],
+    links: [
+      { label: { en: "app ↗", pl: "app ↗" }, href: "https://github.com/Deve-Lite/DashboardX-App" },
+      { label: { en: "api ↗", pl: "api ↗" }, href: "https://github.com/Deve-Lite/DashboardX-API" },
+    ],
   },
   {
     year: 2023,
-    side: "left",
+    kind: "project",
+    topic: "project/devicebase",
+    minor: true,
+    when: { en: "on the side", pl: "przy okazji" },
+    title: { en: "DeviceBase", pl: "DeviceBase" },
+    org: { en: "C# · .NET 7", pl: "C# · .NET 7" },
+    text: {
+      en: "Getting to know the .NET platform — minimal APIs instead of controllers.",
+      pl: "Poznawanie platformy .NET od strony backendu — minimal API zamiast kontrolerów.",
+    },
+    chips: ["C#", ".NET 7"],
+    links: [{ label: { en: "repo ↗", pl: "repo ↗" }, href: "https://github.com/psp515/DeviceBase" }],
+  },
+  {
+    year: 2023,
     kind: "work",
     topic: "work/dassault/intern",
     when: { en: "07 · Year 3", pl: "07 · Rok 3" },
@@ -119,7 +178,6 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2024,
-    side: "right",
     kind: "project",
     topic: "project/pspixel/init",
     when: { en: "06", pl: "06" },
@@ -132,11 +190,43 @@ export const timeline: TimelineEntry[] = [
       en: "LED strip, few ways to control it: the button on the case, MQTT, HTTP, and an installer that flashes the firmware straight from the browser. First version was created during studies on AGH. Later there was a little time for improvements.",
       pl: "Taśma LED, kilka sposobów sterowania: przycisk na obudowie, MQTT, HTTP i instalator, który wgrywa firmware prosto z przeglądarki. Pierwsza wersja powstała jeszcze na studiach na AGH. Później pojawił się czas na usprawnienia.",
     },
-    chips: ["MicroPython", "WS2812B", "MQTT"],
+    chips: ["MicroPython", "Pico W", "WS2812B", "MQTT", "Web Serial"],
+    links: [
+      { label: { en: "docs ↗", pl: "docs ↗" }, href: "https://psp515.com/pspixel/" },
+      { label: { en: "repo ↗", pl: "repo ↗" }, href: "https://github.com/psp515/PSPixel" },
+    ],
   },
   {
     year: 2024,
-    side: "left",
+    kind: "project",
+    topic: "project/practice/2024",
+    minor: true,
+    when: { en: "on the side", pl: "przy okazji" },
+    title: { en: "Images and plants", pl: "Obrazki i rośliny" },
+    org: { en: "Small repos", pl: "Małe repozytoria" },
+    repos: [
+      {
+        title: "ImageHub",
+        org: { en: "C# · Vertical Slice Architecture", pl: "C# · Vertical Slice Architecture" },
+        text: {
+          en: "Based on a Java project from one of my courses, rewritten from scratch to try Vertical Slice Architecture.",
+          pl: "Na bazie projektu w Javie z zajęć na studiach, przepisany od zera, żeby wypróbować Vertical Slice Architecture.",
+        },
+        href: "https://github.com/psp515/ImageHub",
+      },
+      {
+        title: "PlantMonitor",
+        org: { en: "Python · Raspberry Pi Pico", pl: "Python · Raspberry Pi Pico" },
+        text: {
+          en: "A group project — a Raspberry Pi Pico device you can extend, that reads plant humidity and tells you whether your plants are OK.",
+          pl: "Projekt zespołowy — rozszerzalne urządzenie na Raspberry Pi Pico, które odczytuje nawodnienie roślin i mówi, czy wszystko z nimi w porządku.",
+        },
+        href: "https://github.com/Deve-Lite/PlantMonitor",
+      },
+    ],
+  },
+  {
+    year: 2024,
     kind: "work",
     topic: "work/dassault/engineer",
     when: { en: "10", pl: "10" },
@@ -150,9 +240,9 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2025,
-    side: "right",
     kind: "edu",
     topic: "edu/agh/thesis",
+    hill: true,
     when: { en: "defended · Year 3.5", pl: "obrona · Rok 3,5" },
     title: { en: "BSc thesis — Senswave", pl: "Praca inżynierska — Senswave" },
     org: { en: "AGH University of Krakow · Computer Science", pl: "AGH w Krakowie · Informatyka" },
@@ -168,7 +258,6 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2025,
-    side: "left",
     kind: "edu",
     topic: "edu/pw/msc",
     when: { en: "10 · Year 1", pl: "10 · Rok 1" },
@@ -181,10 +270,25 @@ export const timeline: TimelineEntry[] = [
     chips: ["Web apps", "Project management", "Physics"],
   },
   {
+    year: 2025,
+    kind: "project",
+    topic: "project/mqttdevices",
+    minor: true,
+    when: { en: "on the side", pl: "przy okazji" },
+    title: { en: "MqttDevices", pl: "MqttDevices" },
+    org: { en: "ESP boards · Raspberry Pi Pico", pl: "Płytki ESP · Raspberry Pi Pico" },
+    text: {
+      en: "A growing set of MQTT devices — things like a smart button — built with Arduino on ESP boards and MicroPython on the Pi Pico. This is the place for test devices.",
+      pl: "Rosnący zestaw urządzeń MQTT — jak inteligentny przycisk — budowanych na Arduino na płytkach ESP i na MicroPythonie na Pi Pico. Jest to raczej miejsce na testowanie rozwiązań.",
+    },
+    chips: ["Arduino", "ESP", "MicroPython", "MQTT"],
+    links: [{ label: { en: "repo ↗", pl: "repo ↗" }, href: "https://github.com/psp515/MqttDevices" }],
+  },
+  {
     year: 2026,
-    side: "right",
     kind: "project",
     topic: "project/senswave/release",
+    hill: true,
     when: { en: "03", pl: "03" },
     title: { en: "Senswave 1.0 on Google Play", pl: "Senswave 1.0 w Google Play" },
     org: {
@@ -192,18 +296,39 @@ export const timeline: TimelineEntry[] = [
       pl: "Praca inżynierska, której nie rzuciłem po obronie",
     },
     text: {
-      en: "A .NET backend with PostgreSQL, RabbitMQ and a server-side MQTT connection. The React Native app gets live device state over SignalR.",
-      pl: "Backend .NET z PostgreSQL, RabbitMQ i stałym połączeniem MQTT po stronie serwera. Aplikacja w React Native dostaje stan urządzeń na żywo przez SignalR.",
+      en: "Add a device, describe what it can do and build simple dashboard that you will share with your family. Automations run on the server, so they keep working with your phone off. State comes in live over SignalR.",
+      pl: "Dodajesz urządzenie, opisujesz co potrafi, a w aplikacji tworzysz prosty ekran do użytku dla ciebie i rodziny. Automatyzacje chodzą na serwerze, więc działają też przy wyłączonym telefonie. Stan leci na żywo przez SignalR.",
     },
-    chips: [".NET 10", "PostgreSQL", "RabbitMQ", "React Native"],
+    group: true,
+    chips: [".NET 10", "PostgreSQL", "RabbitMQ", "MQTT", "SignalR", "React Native", "Expo"],
+    links: [
+      { label: { en: "senswave.net ↗", pl: "senswave.net ↗" }, href: "https://senswave.net/" },
+      { label: { en: "backend ↗", pl: "backend ↗" }, href: "https://github.com/SenswaveLabs/Backend" },
+      { label: { en: "mobile ↗", pl: "mobile ↗" }, href: "https://github.com/SenswaveLabs/Mobile" },
+    ],
     framed: true,
     isNow: true,
   },
   {
     year: 2026,
-    side: "left",
+    kind: "project",
+    topic: "project/senswave/web-poc",
+    minor: true,
+    when: { en: "on the side", pl: "przy okazji" },
+    title: { en: "Senswave Web PoC", pl: "Senswave Web PoC" },
+    org: { en: "HTML", pl: "HTML" },
+    text: {
+      en: "Started after the mobile app's first release, to test possible setup and comfort of using Senswave from web.",
+      pl: "Projekt rozpoczęty po pierwszym wydaniu aplikacji mobilnej, żeby przetestować możliwy układ i komfort korzystania z systemu Senswave z przeglądarki.",
+    },
+    chips: ["HTML"],
+    links: [{ label: { en: "repo ↗", pl: "repo ↗" }, href: "https://github.com/SenswaveLabs/Web-Poc" }],
+  },
+  {
+    year: 2026,
     kind: "project",
     topic: "project/pspixel/release",
+    minor: true,
     when: { en: "08", pl: "08" },
     title: { en: "PSPixel v1.1 — first usable release", pl: "PSPixel v1.1 — pierwsze użyteczne wydanie" },
     org: { en: "Two years after the first commit", pl: "Dwa lata po pierwszym commicie" },
@@ -215,7 +340,33 @@ export const timeline: TimelineEntry[] = [
   },
   {
     year: 2026,
-    side: "right",
+    kind: "project",
+    topic: "project/pspad/release",
+    when: { en: "09", pl: "09" },
+    title: { en: "PSPad", pl: "PSPad" },
+    org: { en: "Self-hosted GTD notepad", pl: "Notatnik GTD na własnym serwerze" },
+    text: {
+      en: "My own take on Getting Things Done: tasks, ideas and budgets in one place, on my own server. It opens without a connection and syncs when it's back. A test project built with AI that turned into something I use every day.",
+      pl: "Moje podejście do Getting Things Done: zadania, pomysły i budżety w jednym miejscu, na własnym serwerze. Otwiera się bez internetu i synchronizuje, gdy połączenie wróci. Testowy projekt zbudowany z AI, z którego korzystam codziennie.",
+    },
+    seal: {
+      image: "img/lgtm.webp",
+      name: "LGTM Software",
+      note: { en: "certified. nobody read the diff.", pl: "certyfikat. diffa nikt nie czytał." },
+      label: {
+        en: "LGTM Software certified: play the song LGTM on Spotify",
+        pl: "Certyfikat LGTM Software: posłuchaj piosenki LGTM na Spotify",
+      },
+      href: "https://open.spotify.com/track/39Wql6yrOIvv9xZO0LcI1R",
+    },
+    chips: [".NET 10", "Blazor", "MongoDB", "Keycloak", "Docker"],
+    links: [
+      { label: { en: "docs ↗", pl: "docs ↗" }, href: "https://psp515.com/pspad/" },
+      { label: { en: "repo ↗", pl: "repo ↗" }, href: "https://github.com/psp515/PSPad" },
+    ],
+  },
+  {
+    year: 2026,
     kind: "life",
     topic: "life/now",
     when: { en: "present", pl: "obecnie" },
