@@ -127,7 +127,8 @@ The home page's scroll story (`Story.astro`) takes one scene per entry in
 `story.ts`; `shape` names a picture in `src/lib/pixels.ts`. It is pinned only
 with JS, `prefers-reduced-motion: no-preference` and enough viewport height —
 otherwise the same scenes render as a static list, so check both when changing
-it. `Terrain.astro` draws the valley behind it.
+it. Pinned, it advances by itself and stops at the last scene; user input holds
+it back, and the button in its footer pauses it. `Terrain.astro` draws the valley behind it.
 
 The timeline page (`Flight.astro`) is a walk through the same valley: entries
 are points on the trail that grow and open into cards; the last five climb a
