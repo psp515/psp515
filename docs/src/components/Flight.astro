@@ -1,0 +1,366 @@
+---
+/**
+ * The timeline as a walk through the valley. Entries wait as glowing points
+ * along the trail; scrolling brings the next one closer until it grows, opens
+ * into its card, and later passes by. The last stops climb a mountain and the
+ * final one is its summit; past it the sun rises over the lowlands and the sea.
+ * The play button walks it stop by stop. Without JS, with reduced motion or on
+ * short screens the same entries are a plain list along a line — the switch is
+ * in CSS (see "flight" in global.css).
+ */
+import type { Lang } from "../data/types";
+import { timeline } from "../data/timeline";
+import { flightHint, playLabel, timelineHead, yearsLabel } from "../data/profile";
+import { player } from "../data/icons";
+import TimelineEntry from "./TimelineEntry.astro";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+
+const stops = timeline.map((entry, i) => ({ entry, newYear: entry.year !== timeline[i - 1]?.year }));
+const years = [...new Set(timeline.map((e) => e.year))];
+/** Scroll after the last stop, in stops: its card, then the sunrise. */
+const tail = 2.6;
+---
+
+<section class="flight" id="timeline" style={`--walk:${stops.length + tail}`} data-tail={tail}>
+  <canvas class="terrain" aria-hidden="true"></canvas>
+  <div class="cockpit">
+    <header class="flight-head">
+      <h1>{timelineHead.title[lang]}</h1>
+      <p>{timelineHead.sub[lang]}</p>
+      <p class="hint">{flightHint[lang]}</p>
+    </header>
+    <ol class="spine">
+      {stops.map(({ entry, newYear }, i) => (
+        <li class="stop" id={newYear ? `y${entry.year}` : undefined} data-kind={entry.kind} data-year={entry.year} data-hill={entry.hill ? "" : undefined}>
+          {newYear && <div class:list={["ymark", { "is-now": entry.isNow }]}><span>{entry.year}</span></div>}
+          <TimelineEntry entry={entry} lang={lang} side={i % 2 ? "right" : "left"} />
+        </li>
+      ))}
+    </ol>
+    <div class="controls">
+      <button class="play" type="button">
+        <span class="when-off"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={player.play} /><span>{playLabel.play[lang]}</span></span>
+        <span class="when-on"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={player.pause} /><span>{playLabel.pause[lang]}</span></span>
+      </button>
+      <nav class="years" aria-label={yearsLabel[lang]}>
+        {years.map((y) => <a href={`#y${y}`}>{y}</a>)}
+      </nav>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { createTerrain, SIGHT, type View } from "../lib/terrain";
+
+  const section = document.querySelector<HTMLElement>(".flight");
+  if (section) run(section);
+
+  function run(section: HTMLElement) {
+    const stage = section.querySelector<HTMLElement>(".cockpit")!;
+    const head = section.querySelector<HTMLElement>(".flight-head")!;
+    const stops = [...section.querySelectorAll<HTMLElement>(".stop")];
+    const cards = stops.map((s) => s.querySelector<HTMLElement>(".card")!);
+    const links = [...section.querySelectorAll<HTMLAnchorElement>(".years a")];
+    const years = stops.map((s) => s.dataset.year!);
+    const SPACING = 5; // distance between points on the trail
+    const AHEAD = 2.4; // how far in front of the camera a point is when its card is open
+    const LEAD = 1; // stretch of scroll before the first card, in stops
+    const TAIL = Number(section.dataset.tail); // and after the last one: the sunrise
+    const LAST = stops.length - 1;
+
+    /** Where a stop is on the trail. */
+    const spotAt = (i: number) => (i + LEAD) * SPACING + AHEAD;
+    const hills = stops.flatMap((s, i) => ("hill" in s.dataset ? [spotAt(i)] : []));
+    const canvas = section.querySelector<HTMLCanvasElement>(".terrain")!;
+    const terrain = createTerrain(canvas, spotAt(LAST), hills);
+    const { ctx } = terrain;
+
+    let colors: string[] = [];
+    let label = "";
+    let sizes: { w: number; h: number }[] = [];
+    let shown = NaN; // smoothed position: 0 = first card open, 1 = second, ...
+    let frame = 0;
+    let last = 0;
+
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+    const live = () => getComputedStyle(stage).position === "sticky";
+    const sideOf = (i: number) => (i % 2 ? 1 : -1);
+
+    function measure() {
+      colors = stops.map((s) => getComputedStyle(s).getPropertyValue("--k").trim());
+      label = getComputedStyle(section).getPropertyValue("--ink-dim").trim();
+      sizes = cards.map((c) => ({ w: c.offsetWidth, h: c.offsetHeight }));
+    }
+
+    const span = LEAD + stops.length - 1 + TAIL;
+    const start = () => section.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(stage).top) || 0);
+    const travel = () => section.offsetHeight - stage.offsetHeight;
+    const position = () => clamp((window.scrollY - start()) / travel()) * span - LEAD;
+    const scrollFor = (i: number) => start() + ((i + LEAD) / span) * travel();
+
+    function drawPoint(x: number, y: number, r: number, color: string, alpha: number) {
+      ctx.fillStyle = color;
+      for (const [grow, a] of [[4.2, 0.07], [2.5, 0.16], [1, 1]]) {
+        ctx.globalAlpha = alpha * a;
+        ctx.beginPath();
+        ctx.arc(x, y, r * grow, 0, 7);
+        ctx.fill();
+      }
+    }
+
+    interface Label {
+      year: string;
+      x: number;
+      y: number;
+      size: number;
+      alpha: number;
+    }
+    /** Years above their points; where two would collide the nearer one wins. */
+    function drawLabels(labels: Label[]) {
+      ctx.fillStyle = label;
+      ctx.textAlign = "center";
+      const placed: Label[] = [];
+      for (const l of labels.sort((a, b) => b.size - a.size)) {
+        if (placed.some((p) => Math.abs(p.x - l.x) < 44 && Math.abs(p.y - l.y) < 20)) continue;
+        placed.push(l);
+        ctx.globalAlpha = l.alpha;
+        ctx.font = `500 ${l.size.toFixed(1)}px "IBM Plex Mono", monospace`;
+        ctx.fillText(l.year, l.x, l.y);
+      }
+    }
+
+    function render(pos: number, now: number) {
+      const { w, h } = terrain.size();
+      const box = stage.getBoundingClientRect();
+      const narrow = w < 820;
+      // how far the stage has scrolled off at the end of the page
+      const gone = Math.max(0, (parseFloat(getComputedStyle(stage).top) || 0) - box.top);
+
+      // the valley bends to the side the open card leaves free: that's where
+      // the next point waits
+      const at = Math.max(0, Math.min(stops.length - 1, pos + 0.15));
+      const i0 = Math.floor(at);
+      const sway = mix(-sideOf(i0), -sideOf(i0 + 1), ease(at - i0)) * clamp(pos + 1);
+      // on the climb the camera keeps the summit in view, to the side the card
+      // leaves free, and faces it at the end; it stops just short of the top
+      const climb = ease(clamp((pos - LAST + 5) / 2));
+      const top = ease(clamp(pos - LAST + 1));
+      // past the last card: up onto the very tip, then the sun comes up
+      const tip = ease(clamp((pos - LAST - 0.35) / 1.1));
+      const dawn = ease(clamp((pos - LAST - 0.7) / 1.6));
+      const walked = (Math.min(pos, LAST) + LEAD) * SPACING + tip * (AHEAD - 0.9);
+      const swing = mix(1, Math.min(1.5, 11 / (spotAt(LAST) - walked)), climb);
+      // the picture gets its full strength for the finale, and fades behind the
+      // text once the page scrolls on
+      const strength = mix(0.5, 1, clamp(dawn * 2.5)) * (1 - 0.78 * clamp(gone / (h * 0.4)));
+      canvas.style.opacity = strength.toFixed(3);
+      section.classList.toggle("is-dawn", dawn > 0.3 && gone === 0);
+      const over = terrain.overHill(walked, AHEAD);
+      const view: View = {
+        z: walked,
+        // eye level above the ground here; on the last stop above the summit itself
+        height: mix(1.25 + 0.4 * clamp(pos / LAST), 0.85, Math.max(top, over.near)) + mix(terrain.elevation(Math.min(walked, spotAt(LAST) - AHEAD)), terrain.elevation(spotAt(LAST)), top) - 0.2 * tip + over.up,
+        horizon: 0.44 - 0.14 * over.down,
+        turn: sway * (narrow ? 0.45 : 1) * swing * (1 - top),
+        aim: climb,
+        reveal: top,
+        dawn,
+        now,
+      };
+      terrain.draw(view);
+
+      // where an open card rests, in canvas coordinates
+      const restY = box.top + (box.height - 56) / 2;
+      const labels: Label[] = [];
+      const pulse = 1 + 0.12 * Math.sin(now / 420);
+
+      // far to near, so closer points and rings draw on top
+      for (let i = stops.length - 1; i >= 0; i--) {
+        const u = pos - i;
+        const card = cards[i];
+        const near = u > -0.62 && u < 0.85;
+        stops[i].classList.toggle("is-near", near);
+        stops[i].classList.toggle("is-here", u > -0.25 && u < 0.4);
+        const isLast = i === LAST;
+        const onTop = isLast || "hill" in stops[i].dataset; // its card stands on the point
+        const z = spotAt(i);
+        const depth = z - view.z;
+
+        // points on a hill or the summit stay lit under their open card
+        if ((u <= -0.12 || isLast || (onTop && u < 0.45)) && depth < SIGHT) {
+          const p = terrain.spot(view, z);
+          const r = Math.min(11, 1.6 + 34 / (depth + 0.6)) * (u > -1.2 ? pulse : 1);
+          const open = clamp((u + 0.62) / 0.12);
+          const alpha = p.seen * clamp((SIGHT - depth) / 6) * (isLast ? 1 - dawn : onTop ? 1 - clamp((u - 0.25) / 0.2) : 1 - open);
+          if (alpha > 0) {
+            drawPoint(p.x, p.y, r, colors[i], alpha);
+            // an open card shows the year itself
+            if (years[i] !== years[i - 1] && open < 1) {
+              labels.push({ year: years[i], x: p.x, y: p.y - r * 2.6 - 6, size: 11 + r * 0.6, alpha: alpha * (1 - open) });
+            }
+          }
+        }
+        if (!near) continue;
+
+        const { w: cw, h: ch } = sizes[i];
+        const opening = ease(clamp((u + 0.6) / 0.46));
+        const leaving = ease(clamp((u - (isLast ? 0.4 : 0.3)) / 0.3));
+        const from = terrain.spot(view, z);
+        const fit = Math.min(1, (box.height - 72) / ch);
+        const restX = onTop && !narrow ? from.x : w / 2 + (narrow ? 0 : sideOf(i) * Math.min(w * 0.17, 270));
+        // cards pass by on their side; the last one lifts off into the sky
+        const x = mix(from.x, restX, opening) + (isLast ? 0 : sideOf(i) * leaving * w * 0.34);
+        // cards on a hill or the summit stand on it instead of beside the trail
+        const topY = Math.max(from.y - (ch * fit) / 2 - 44, box.top + gone + 12 + (ch * fit) / 2);
+        const cardY = isLast ? topY - gone - leaving * h * 0.34 : onTop ? mix(topY, restY, clamp((u - 0.1) / 0.2)) : restY;
+        const y = mix(from.y, cardY, opening) + leaving * h * 0.16;
+        const scale = fit * mix(0.3, 1, opening) * (1 + (isLast ? -0.12 : 0.55) * leaving);
+
+        // the point opens like an iris, with a ring of its colour on the edge
+        const full = Math.hypot(cw, ch) / 2 + 6;
+        const iris = mix(11, full * scale, opening ** 1.6);
+        card.style.transform = `translate(${(x - box.left - cw / 2).toFixed(1)}px, ${(y - box.top - ch / 2).toFixed(1)}px) scale(${scale.toFixed(4)})`;
+        card.style.clipPath = opening < 1 ? `circle(${(iris / scale).toFixed(1)}px at 50% 50%)` : "none";
+        card.style.opacity = (clamp((u + 0.6) / 0.08) * (1 - leaving)).toFixed(3);
+
+        if (opening < 1) {
+          ctx.strokeStyle = colors[i];
+          ctx.fillStyle = colors[i];
+          ctx.beginPath();
+          ctx.arc(x, y, iris + 1, 0, 7);
+          ctx.globalAlpha = 0.1 * (1 - opening);
+          ctx.lineWidth = 26;
+          ctx.stroke();
+          ctx.globalAlpha = 1 - opening;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+      }
+      drawLabels(labels);
+      ctx.globalAlpha = 1;
+
+      head.style.opacity = clamp(1 - (pos + LEAD - 0.12) / 0.3).toFixed(3);
+      const current = years[Math.round(Math.max(0, Math.min(stops.length - 1, pos + 0.1)))];
+      for (const a of links) a.setAttribute("aria-current", String(a.textContent === current));
+    }
+
+    // ---- playback: walks from card to card, resting long enough to read each
+    const STRIDE = 2400; // ms from one stop to the next
+    const FINALE = 9000; // and from the last card through the sunrise
+    const END = LAST + 1;
+    /** Walk target `i` as a position: the stops, then the end of the sunrise. */
+    const posOf = (i: number) => (i > LAST ? LAST + TAIL : i);
+    const button = section.querySelector<HTMLButtonElement>(".play")!;
+    const rests = cards.map((c) => {
+      const words = c.textContent!.trim().split(/\s+/).length;
+      return Math.min(6000, Math.max(2200, 1200 + words * 85));
+    });
+    /** `from` is null while resting on `to`; `at` is where we last left the page. */
+    let walk: { from: number | null; to: number; time: number; at: number } | null = null;
+
+    function play() {
+      let pos = position();
+      if (pos >= LAST + TAIL - 0.05) {
+        window.scrollTo({ top: scrollFor(-LEAD), behavior: "instant" }); // from the top again
+        pos = shown = -LEAD;
+      }
+      const near = pos > LAST + 0.12 ? END : Math.max(0, Math.round(pos));
+      const resting = Math.abs(pos - near) < 0.12;
+      walk = { from: resting ? null : pos, to: resting || near > pos ? near : near + 1, time: 0, at: window.scrollY };
+      section.classList.add("is-playing");
+      wake();
+    }
+    function pause() {
+      walk = null;
+      section.classList.remove("is-playing");
+    }
+    function advance(dt: number) {
+      if (!walk) return;
+      // someone else moved the page (scrollbar, find in page): let them
+      if (Math.abs(window.scrollY - walk.at) > 3) return pause();
+      walk.time += dt;
+      if (walk.from !== null) {
+        const time = walk.to === END ? FINALE : STRIDE * Math.max(0.5, walk.to - walk.from);
+        const t = clamp(walk.time / time);
+        const eased = (1 - Math.cos(t * Math.PI)) / 2;
+        window.scrollTo({ top: scrollFor(mix(walk.from, posOf(walk.to), eased)), behavior: "instant" });
+        walk.at = window.scrollY;
+        if (t === 1) Object.assign(walk, { from: null, time: 0 });
+      } else if (walk.to === END) {
+        pause(); // stay and enjoy the view
+      } else if (walk.time > rests[walk.to]) {
+        Object.assign(walk, { from: walk.to, to: walk.to + 1, time: 0 });
+      }
+    }
+
+    button.addEventListener("click", () => (walk ? pause() : play()));
+    // any hand on the controls takes over
+    const takeOver = (e: Event) => {
+      if (walk && !button.contains(e.target as Node)) pause();
+    };
+    for (const type of ["wheel", "touchstart", "pointerdown"]) window.addEventListener(type, takeOver, { passive: true });
+    window.addEventListener("keydown", (e) => {
+      if (/^(Arrow|Page|Home|End|Tab|Escape| )/.test(e.key)) takeOver(e);
+    });
+
+    function reset() {
+      pause();
+      for (const el of [...cards, head, canvas]) el.removeAttribute("style");
+      terrain.draw({ z: 0, height: 1.25, horizon: 0.44, turn: 0 });
+    }
+
+    function tick(now: number) {
+      frame = 0;
+      if (!live()) return reset();
+      const dt = Math.min(48, now - last);
+      last = now;
+      advance(dt);
+      const goal = position();
+      shown = Number.isNaN(shown) ? goal : shown + (goal - shown) * (1 - Math.exp(-dt / 110));
+      if (Math.abs(goal - shown) < 0.0004) shown = goal;
+      render(shown, now);
+      // the next point keeps pulsing while the walk is on screen
+      const visible = section.getBoundingClientRect().bottom > window.innerHeight * 0.5;
+      if (shown !== goal || (visible && !document.hidden)) wake();
+    }
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+
+    const goTo = (i: number) => window.scrollTo({ top: scrollFor(i) });
+    links.forEach((a) =>
+      a.addEventListener("click", (e) => {
+        if (!live()) return; // plain list: the anchor just works
+        e.preventDefault();
+        goTo(years.indexOf(a.textContent!));
+      }),
+    );
+    // tabbing into a card that isn't open yet walks up to it; a frame later,
+    // because the browser's own scroll to the focused link would cancel it
+    stops.forEach((s, i) =>
+      s.addEventListener("focusin", () => {
+        if (live() && !s.classList.contains("is-here")) requestAnimationFrame(() => goTo(i));
+      }),
+    );
+
+    measure();
+    wake();
+    const remeasure = () => {
+      measure();
+      wake();
+    };
+    terrain.watch(remeasure);
+    document.fonts.ready.then(remeasure);
+    window.addEventListener("scroll", wake, { passive: true });
+    document.addEventListener("visibilitychange", wake);
+    window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", remeasure);
+    const target = years.indexOf(location.hash.replace("#y", ""));
+    if (target >= 0 && live()) window.scrollTo({ top: scrollFor(target), behavior: "instant" });
+  }
+</script>

@@ -1,8 +1,9 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Hero from "../components/Hero.astro";
-import Timeline from "../components/Timeline.astro";
-import Hobbies from "../components/Hobbies.astro";
+import Story from "../components/Story.astro";
+import Terrain from "../components/Terrain.astro";
+import Onward from "../components/Onward.astro";
 ---
 
 <Layout
@@ -10,8 +11,10 @@ import Hobbies from "../components/Hobbies.astro";
   current="home"
   title="Łukasz Kolber"
   description="Software Engineer at Dassault Systèmes — backends in .NET, MQTT devices, and Senswave."
+  ownBackdrop
 >
+  <Terrain />
   <Hero lang="en" />
-  <Timeline lang="en" />
-  <Hobbies lang="en" />
+  <Story lang="en" />
+  <Onward lang="en" />
 </Layout>

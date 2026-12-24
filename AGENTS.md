@@ -51,10 +51,10 @@ meaningful checks are:
    ```
    npm run preview &
    curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/
-   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/projects/
+   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/timeline/
    curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/studies/
    curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/pl/
-   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/pl/projects/
+   curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/pl/timeline/
    curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4321/pl/studies/
    ```
    `astro preview` prints the port it actually bound (it will pick a
@@ -65,7 +65,7 @@ meaningful checks are:
    the active language toggle, on more than one page — this routing logic
    has no other safety net:
    ```
-   grep -o 'aria-current="[^"]*"[^>]*>[A-Za-z]*<' dist/projects/index.html
+   grep -o 'aria-current="[^"]*"[^>]*>[A-Za-z]*<' dist/timeline/index.html
    ```
 5. **The Studies page fetches GitHub at runtime, client-side** — it cannot
    be verified by curling the static HTML (the list is empty until JS runs
@@ -85,22 +85,27 @@ docs/
   astro.config.mjs      base path (env BASE_PATH, default "/"); site URL
   src/
     data/                all content, typed, bilingual — edit here, not in components
-      types.ts            I18n, TimelineEntry, Project, Hobby, etc.
+      types.ts            I18n, TimelineEntry, StoryScene, Hobby, etc.
       profile.ts           hero copy, stack groups, status strip, page heads
-      timeline.ts           the Timeline page's entries
-      projects.ts           the Projects page's cards
+      timeline.ts           every timeline entry: work, studies and projects
       hobbies.ts             the off-hours list
+      story.ts                the home page's pinned scroll story (scenes + copy)
       nav.ts                  nav page list + labels
       icons.ts                 inline SVG paths (backdrop glyphs, account marks, hobby icons)
     lib/
-      paths.ts            builds "/", "/pl/", "/projects/", "/pl/projects/" etc. from base + lang
+      paths.ts            builds "/", "/pl/", "/timeline/", "/pl/timeline/" etc. from base + lang
+      pixels.ts           24x24 LED pictures the story morphs between
+      sunrise.ts          sky, sun, sea and lowlands past the summit
+      sketch.ts           noise + pencil-line ridges used by terrain.ts
+      terrain.ts          the valley: camera, trail, drawing (home + timeline)
     layouts/
       Layout.astro        <html> shell: fonts, Nav, Backdrop, slot, Footer
     components/            presentation only — take data + lang as props, no content
-    pages/                 EN routes: index.astro, projects.astro, studies.astro
+    pages/                 EN routes: index.astro, timeline.astro, studies.astro
       pl/                   PL mirrors of the same three routes
     styles/global.css      all tokens + component CSS (one file, no CSS-in-JS)
   public/favicon.svg
+  public/badges/         README badges for other repos (self-contained SVGs)
 ```
 
 ## Content model — read this before editing copy
@@ -112,11 +117,27 @@ through its components, and components just pick `field[lang]`. When you add
 or edit an entry in any `src/data/*.ts` file, both `en` and `pl` are
 required — there's no fallback language.
 
-To add a timeline entry: append to the array in `timeline.ts`, alternating
-`side: "left" | "right"` is a design choice, not automatic — pick deliberately
-so the zig-zag doesn't run three in a row on one side. `kind` picks the node
-color (`work` / `edu` / `project` / `life` — see the palette in
-`global.css`'s `:root`). Same pattern for `projects.ts`.
+To add a timeline entry: put it in `timeline.ts` in date order. Projects live
+there too; there is no separate projects page (`/projects/` redirects, see
+`astro.config.mjs`). Sides alternate by position. `kind` picks the colour
+(`work` / `edu` / `project` / `life` — see the palette in `global.css`'s
+`:root`). `repos` groups several small repos into one entry.
+
+The home page's scroll story (`Story.astro`) takes one scene per entry in
+`story.ts`; `shape` names a picture in `src/lib/pixels.ts`. It is pinned only
+with JS, `prefers-reduced-motion: no-preference` and enough viewport height —
+otherwise the same scenes render as a static list, so check both when changing
+it. `Terrain.astro` draws the valley behind it.
+
+The timeline page (`Flight.astro`) is a walk through the same valley: entries
+are points on the trail that grow and open into cards; the last five climb a
+mountain, and the final entry is always its summit. `hill: true` puts a stop on a hill.
+Past the summit the sun rises over the lowlands (`sunrise.ts`). It has the same plain
+list fallback, under the same conditions, so check both there too. Cards must
+fit on a phone screen — keep entry texts short.
+
+Avoid CSS gradients and masks on things that first appear mid-scroll: each one
+cost a dropped ~0.3 s frame on a first visit.
 
 ## Routing / base path
 

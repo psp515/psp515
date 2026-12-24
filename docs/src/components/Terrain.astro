@@ -1,0 +1,47 @@
+---
+/**
+ * The valley behind the home page (src/lib/terrain.ts). Scrolling walks the
+ * camera up the trail, from the valley floor to above the ridges.
+ * With reduced motion it stays a single still drawing.
+ */
+---
+
+<canvas class="terrain" aria-hidden="true"></canvas>
+
+<script>
+  import { createTerrain } from "../lib/terrain";
+
+  const canvas = document.querySelector<HTMLCanvasElement>(".terrain");
+  if (canvas) run(canvas);
+
+  function run(canvas: HTMLCanvasElement) {
+    const terrain = createTerrain(canvas);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let shown = -1; // smoothed scroll offset
+    let frame = 0;
+    let last = 0;
+
+    function tick(now: number) {
+      frame = 0;
+      // the loop sleeps between scrolls, so cap the first step after waking
+      const dt = Math.min(32, now - last);
+      last = now;
+      const goal = still.matches ? 0 : window.scrollY;
+      shown = shown < 0 ? goal : shown + (goal - shown) * (1 - Math.exp(-dt / 110));
+      if (Math.abs(goal - shown) < 0.4) shown = goal;
+
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const progress = Math.min(1, shown / max);
+      terrain.draw({ z: shown / 420, height: 1.15 + progress * 1.6, horizon: 0.5 - progress * 0.06, turn: 0 });
+      if (shown !== goal) wake();
+    }
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+
+    wake();
+    terrain.watch(wake);
+    window.addEventListener("scroll", wake, { passive: true });
+    still.addEventListener("change", wake);
+  }
+</script>

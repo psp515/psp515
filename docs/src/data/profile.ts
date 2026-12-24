@@ -34,7 +34,7 @@ export const status: { dt: I18n; dd: I18n }[] = [
   },
   {
     dt: { en: "Building", pl: "Buduję" },
-    dd: { en: "Senswave · PSPixel", pl: "Senswave · PSPixel" },
+    dd: { en: "Senswave · PSPixel · PSPad", pl: "Senswave · PSPixel · PSPad" },
   },
   {
     dt: { en: "Languages", pl: "Języki" },
@@ -69,16 +69,20 @@ export const offHoursHead: { title: I18n; sub: I18n } = {
 
 export const timelineHead: { title: I18n; sub: I18n } = {
   title: { en: "Timeline", pl: "Oś czasu" },
-  sub: { en: "2018 — today", pl: "2018 — dziś" },
+  sub: { en: "work, studies and projects, 2018 — today", pl: "praca, studia i projekty, 2018 — dziś" },
 };
 
-export const projectsHead: { title: I18n; sub: I18n } = {
-  title: { en: "Projects", pl: "Projekty" },
-  sub: {
-    en: "things I built that run somewhere other than my desk",
-    pl: "rzeczy, które zbudowałem i które działają gdzieś poza moim biurkiem",
-  },
+export const flightHint: I18n = {
+  en: "scroll to walk up the valley, or press play",
+  pl: "przewijaj, żeby iść w górę doliny, albo włącz odtwarzanie",
 };
+
+export const playLabel: { play: I18n; pause: I18n } = {
+  play: { en: "Play", pl: "Odtwórz" },
+  pause: { en: "Pause", pl: "Zatrzymaj" },
+};
+
+export const yearsLabel: I18n = { en: "Jump to a year", pl: "Przejdź do roku" };
 
 export const studiesHead: { title: I18n; sub: I18n } = {
   title: { en: "Studies", pl: "Projekty ze studiów" },

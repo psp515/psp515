@@ -4,28 +4,43 @@ import type { Lang, TimelineEntry } from "../data/types";
 interface Props {
   entry: TimelineEntry;
   lang: Lang;
-  delay?: number;
+  /** Side of the line in the plain list. */
+  side: "left" | "right";
 }
-const { entry, lang, delay = 0 } = Astro.props;
-const cardClass = entry.framed ? "card framed" : "card";
+const { entry, lang, side } = Astro.props;
 ---
 
-<div
-  class:list={["row", { right: entry.side === "right" }]}
-  data-kind={entry.kind}
-  data-reveal
-  style={`--d:${delay}ms`}
->
+<div class:list={["row", { right: side === "right" }]} data-kind={entry.kind}>
   <span class="dot"></span>
-  <div class={cardClass}>
+  <div class:list={["card", { framed: entry.framed }]}>
     <div class="head">
       <span class="topic">{entry.topic}</span>
-      <span class="when">{entry.when[lang]}</span>
+      <span class="when">{entry.year} · {entry.when[lang]}</span>
+      {entry.group && <span class="badge">{lang === "pl" ? "projekt zespołowy" : "group project"}</span>}
     </div>
-    <h3>{entry.title[lang]}</h3>
+    <h2>{entry.title[lang]}</h2>
     {entry.org[lang] && <p class="org">{entry.org[lang]}</p>}
-    <p class="text">{entry.text[lang]}</p>
+    {entry.text && <p class="text">{entry.text[lang]}</p>}
     {entry.quote && <p class="quote">{entry.quote[lang]}</p>}
+    {entry.repos && (
+      <ul class="side-repos">
+        {entry.repos.map((r) => (
+          <li>
+            <a href={r.href}>{r.title} ↗</a> <span class="org">{r.org[lang]}</span>
+            <p class="text">{r.text[lang]}</p>
+          </li>
+        ))}
+      </ul>
+    )}
+    {entry.seal && (
+      <a class="seal" href={entry.seal.href} aria-label={entry.seal.label[lang]}>
+        <img src={`${import.meta.env.BASE_URL}${entry.seal.image}`} alt="" width="56" height="56" />
+        <span>
+          <strong>{entry.seal.name}</strong>
+          <small>{entry.seal.note[lang]}</small>
+        </span>
+      </a>
+    )}
     {entry.chips && (
       <div class="chiprow">
         {entry.chips.map((c) => <span class="chip">{c}</span>)}
