@@ -133,7 +133,8 @@ The timeline page (`Flight.astro`) is a walk through the same valley: entries
 are points on the trail that grow and open into cards; the last five climb a
 mountain, and the final entry is always its summit. `hill: true` puts a stop on a hill,
 `minor: true` shortens its pause during playback.
-Past the summit the sun rises over the lowlands (`sunrise.ts`). It has the same plain
+Past the summit the sun rises over the lowlands (`sunrise.ts`) and the hobbies
+drift by as clouds. It has the same plain
 list fallback, under the same conditions, so check both there too. Cards must
 fit on a phone screen — keep entry texts short.
 

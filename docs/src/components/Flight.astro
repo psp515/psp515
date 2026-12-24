@@ -3,7 +3,8 @@
  * The timeline as a walk through the valley. Entries wait as glowing points
  * along the trail; scrolling brings the next one closer until it grows, opens
  * into its card, and later passes by. The last stops climb a mountain and the
- * final one is its summit; past it the sun rises over the lowlands and the sea.
+ * final one is its summit; past it the sun rises over the lowlands and the sea,
+ * and the off-hours list drifts by as clouds.
  * The play button walks it stop by stop. Without JS, with reduced motion or on
  * short screens the same entries are a plain list along a line — the switch is
  * in CSS (see "flight" in global.css).
@@ -12,6 +13,7 @@ import type { Lang } from "../data/types";
 import { timeline } from "../data/timeline";
 import { flightHint, playLabel, timelineHead, yearsLabel } from "../data/profile";
 import { player } from "../data/icons";
+import Hobbies from "./Hobbies.astro";
 import TimelineEntry from "./TimelineEntry.astro";
 
 interface Props {
@@ -21,8 +23,8 @@ const { lang } = Astro.props;
 
 const stops = timeline.map((entry, i) => ({ entry, newYear: entry.year !== timeline[i - 1]?.year }));
 const years = [...new Set(timeline.map((e) => e.year))];
-/** Scroll after the last stop, in stops: its card, then the sunrise. */
-const tail = 2.6;
+/** Scroll after the last stop, in stops: its card, the sunrise, the clouds. */
+const tail = 4;
 ---
 
 <section class="flight" id="timeline" style={`--walk:${stops.length + tail}`} data-tail={tail}>
@@ -33,14 +35,6 @@ const tail = 2.6;
       <p>{timelineHead.sub[lang]}</p>
       <p class="hint">{flightHint[lang]}</p>
     </header>
-    <ol class="spine">
-      {stops.map(({ entry, newYear }, i) => (
-        <li class="stop" id={newYear ? `y${entry.year}` : undefined} data-kind={entry.kind} data-year={entry.year} data-hill={entry.hill ? "" : undefined} data-minor={entry.minor ? "" : undefined}>
-          {newYear && <div class:list={["ymark", { "is-now": entry.isNow }]}><span>{entry.year}</span></div>}
-          <TimelineEntry entry={entry} lang={lang} side={i % 2 ? "right" : "left"} />
-        </li>
-      ))}
-    </ol>
     <div class="controls">
       <button class="play" type="button">
         <span class="when-off"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={player.play} /><span>{playLabel.play[lang]}</span></span>
@@ -50,6 +44,15 @@ const tail = 2.6;
         {years.map((y) => <a href={`#y${y}`}>{y}</a>)}
       </nav>
     </div>
+    <ol class="spine">
+      {stops.map(({ entry, newYear }, i) => (
+        <li class="stop" id={newYear ? `y${entry.year}` : undefined} data-kind={entry.kind} data-year={entry.year} data-hill={entry.hill ? "" : undefined} data-minor={entry.minor ? "" : undefined}>
+          {newYear && <div class:list={["ymark", { "is-now": entry.isNow }]}><span>{entry.year}</span></div>}
+          <TimelineEntry entry={entry} lang={lang} side={i % 2 ? "right" : "left"} />
+        </li>
+      ))}
+    </ol>
+    <Hobbies lang={lang} />
   </div>
 </section>
 
@@ -64,6 +67,8 @@ const tail = 2.6;
     const head = section.querySelector<HTMLElement>(".flight-head")!;
     const stops = [...section.querySelectorAll<HTMLElement>(".stop")];
     const cards = stops.map((s) => s.querySelector<HTMLElement>(".card")!);
+    const clouds = [...section.querySelectorAll<HTMLElement>(".hobbies li")];
+    const skyHead = section.querySelector<HTMLElement>(".offhours .sec-head")!;
     const links = [...section.querySelectorAll<HTMLAnchorElement>(".years a")];
     const years = stops.map((s) => s.dataset.year!);
     const SPACING = 5; // distance between points on the trail
@@ -135,6 +140,51 @@ const tail = 2.6;
       }
     }
 
+    /**
+     * Hobbies as clouds: the wind brings them in from the left one by one. Wide
+     * screens hold all four; on narrow ones the first pair makes way for the
+     * second. `u` is the position past the last stop.
+     */
+    function driftClouds(u: number, box: DOMRect, horizon: number, now: number) {
+      const width = box.width;
+      const sky = horizon - box.top;
+      const all = width >= 1060;
+      const stacked = width < 640;
+      const headRoom = 52;
+      // [x, y] of each cloud's centre, as shares of the free sky
+      const wide = [[0.135, 0.63], [0.375, 0.3], [0.635, 0.27], [0.87, 0.58]];
+      clouds.forEach((el, i) => {
+        const pair = all ? 0 : Math.floor(i / 2);
+        const inAt = all ? 1.7 + i * 0.2 : 1.7 + pair * 1.35 + (i % 2) * 0.17;
+        const come = ease(clamp((u - inAt) / 0.5));
+        const go = all || pair ? 0 : ease(clamp((u - 2.95 - (1 - (i % 2)) * 0.08) / 0.4));
+        el.style.opacity = come > 0 && go < 1 ? "1" : "0";
+        if (!come || go === 1) return;
+
+        const cw = el.offsetWidth;
+        const ch = el.offsetHeight;
+        const free = sky - headRoom;
+        const scale = stacked ? Math.min(1, free / (ch * 1.86)) : Math.min(1, (width * (all ? 0.235 : 0.44)) / cw);
+        let x: number;
+        let y: number;
+        if (all) {
+          x = wide[i][0] * width;
+          y = headRoom + Math.max((ch * scale) / 2, wide[i][1] * free);
+        } else if (stacked) {
+          x = i % 2 ? width - (cw * scale) / 2 - 4 : (cw * scale) / 2 + 4;
+          y = headRoom + (i % 2 ? free - ch * scale * 0.52 : ch * scale * 0.46);
+        } else {
+          x = width * (i % 2 ? 0.74 : 0.27);
+          y = headRoom + free * (i % 2 ? 0.36 : 0.55);
+        }
+        const away = width * 0.6 + cw;
+        x += (come - 1) * away + go * away + Math.sin(now / 3600 + i * 1.7) * (stacked ? 5 : 13);
+        y += Math.sin(now / 2700 + i * 2.3) * 4;
+        el.style.transform = `translate(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px) scale(${scale.toFixed(3)})`;
+      });
+      skyHead.style.opacity = clamp((u - 1.6) / 0.3).toFixed(3);
+    }
+
     function render(pos: number, now: number) {
       const { w, h } = terrain.size();
       const box = stage.getBoundingClientRect();
@@ -156,17 +206,17 @@ const tail = 2.6;
       const dawn = ease(clamp((pos - LAST - 0.7) / 1.6));
       const walked = (Math.min(pos, LAST) + LEAD) * SPACING + tip * (AHEAD - 0.9);
       const swing = mix(1, Math.min(1.5, 11 / (spotAt(LAST) - walked)), climb);
-      // the picture gets its full strength for the finale, and fades behind the
-      // text once the page scrolls on
-      const strength = mix(0.5, 1, clamp(dawn * 2.5)) * (1 - 0.78 * clamp(gone / (h * 0.4)));
-      canvas.style.opacity = strength.toFixed(3);
-      section.classList.toggle("is-dawn", dawn > 0.3 && gone === 0);
+      // the picture gets its full strength for the finale
+      canvas.style.opacity = mix(0.5, 1, clamp(dawn * 2.5)).toFixed(3);
+      section.classList.toggle("is-dawn", dawn > 0.3);
+      // looking up as the sun rises makes room for the clouds
+      const skyline = w >= 1060 ? 0.5 : h < 700 ? 0.6 : 0.56;
       const over = terrain.overHill(walked, AHEAD);
       const view: View = {
         z: walked,
         // eye level above the ground here; on the last stop above the summit itself
         height: mix(1.25 + 0.4 * clamp(pos / LAST), 0.85, Math.max(top, over.near)) + mix(terrain.elevation(Math.min(walked, spotAt(LAST) - AHEAD)), terrain.elevation(spotAt(LAST)), top) - 0.2 * tip + over.up,
-        horizon: 0.44 - 0.14 * over.down,
+        horizon: mix(0.44, skyline, dawn) - 0.14 * over.down,
         turn: sway * (narrow ? 0.45 : 1) * swing * (1 - top),
         aim: climb,
         reveal: top,
@@ -174,6 +224,7 @@ const tail = 2.6;
         now,
       };
       terrain.draw(view);
+      driftClouds(pos - LAST, box, h * view.horizon, now);
 
       // where an open card rests, in canvas coordinates
       const restY = box.top + (box.height - 56) / 2;
@@ -256,16 +307,24 @@ const tail = 2.6;
     const MINOR_STRIDE = 1800; // and to a minor one
     const MINOR_REST = 1200;
     const isMinor = (i: number) => i <= LAST && "minor" in stops[i].dataset;
-    const FINALE = 9000; // and from the last card through the sunrise
-    const END = LAST + 1;
-    /** Walk target `i` as a position: the stops, then the end of the sunrise. */
-    const posOf = (i: number) => (i > LAST ? LAST + TAIL : i);
+    const SUNRISE = 10000; // from the last card to the sun and the clouds
+    const FAREWELL = 4500; // and on to the end of the page
+    const CLOUDS = LAST + 2.8; // where the (first) clouds hang in the sky
+    /** Everything playback stops at: the stops, the clouds, the end. */
+    const marks = [...stops.keys(), CLOUDS, LAST + TAIL];
+    const END = marks.length - 1;
+    const strideTo = (i: number, distance: number) => {
+      if (i === END) return FAREWELL;
+      if (i > LAST) return SUNRISE * Math.max(0.3, distance / 2.8);
+      return (isMinor(i) ? MINOR_STRIDE : STRIDE) * Math.max(0.5, distance);
+    };
     const button = section.querySelector<HTMLButtonElement>(".play")!;
     const rests = cards.map((c, i) => {
       if (isMinor(i)) return MINOR_REST;
       const words = c.textContent!.trim().split(/\s+/).length;
       return Math.min(6000, Math.max(2200, 1200 + words * 85));
     });
+    rests.push(5500, 0); // the clouds, the end
     /** `from` is null while resting on `to`; `at` is where we last left the page. */
     let walk: { from: number | null; to: number; time: number; at: number } | null = null;
 
@@ -275,9 +334,9 @@ const tail = 2.6;
         window.scrollTo({ top: scrollFor(-LEAD), behavior: "instant" }); // from the top again
         pos = shown = -LEAD;
       }
-      const near = pos > LAST + 0.12 ? END : Math.max(0, Math.round(pos));
-      const resting = Math.abs(pos - near) < 0.12;
-      walk = { from: resting ? null : pos, to: resting || near > pos ? near : near + 1, time: 0, at: window.scrollY };
+      const to = marks.findIndex((m) => m > pos - 0.12);
+      const resting = Math.abs(marks[to] - pos) < 0.12;
+      walk = { from: resting ? null : pos, to, time: 0, at: window.scrollY };
       section.classList.add("is-playing");
       wake();
     }
@@ -291,16 +350,15 @@ const tail = 2.6;
       if (Math.abs(window.scrollY - walk.at) > 3) return pause();
       walk.time += dt;
       if (walk.from !== null) {
-        const time = walk.to === END ? FINALE : (isMinor(walk.to) ? MINOR_STRIDE : STRIDE) * Math.max(0.5, walk.to - walk.from);
-        const t = clamp(walk.time / time);
+        const t = clamp(walk.time / strideTo(walk.to, marks[walk.to] - walk.from));
         const eased = (1 - Math.cos(t * Math.PI)) / 2;
-        window.scrollTo({ top: scrollFor(mix(walk.from, posOf(walk.to), eased)), behavior: "instant" });
+        window.scrollTo({ top: scrollFor(mix(walk.from, marks[walk.to], eased)), behavior: "instant" });
         walk.at = window.scrollY;
         if (t === 1) Object.assign(walk, { from: null, time: 0 });
       } else if (walk.to === END) {
         pause(); // stay and enjoy the view
       } else if (walk.time > rests[walk.to]) {
-        Object.assign(walk, { from: walk.to, to: walk.to + 1, time: 0 });
+        Object.assign(walk, { from: marks[walk.to], to: walk.to + 1, time: 0 });
       }
     }
 
@@ -316,7 +374,7 @@ const tail = 2.6;
 
     function reset() {
       pause();
-      for (const el of [...cards, head, canvas]) el.removeAttribute("style");
+      for (const el of [...cards, ...clouds, skyHead, head, canvas]) el.removeAttribute("style");
       terrain.draw({ z: 0, height: 1.25, horizon: 0.44, turn: 0 });
     }
 
