@@ -47,6 +47,8 @@ export interface TimelineEntry {
   framed?: boolean;
   /** On the timeline walk, puts this stop on top of a hill. */
   hill?: boolean;
+  /** Less important: playback only pauses here for a moment. */
+  minor?: boolean;
   isNow?: boolean;
 }
 

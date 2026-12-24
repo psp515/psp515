@@ -35,7 +35,7 @@ const tail = 2.6;
     </header>
     <ol class="spine">
       {stops.map(({ entry, newYear }, i) => (
-        <li class="stop" id={newYear ? `y${entry.year}` : undefined} data-kind={entry.kind} data-year={entry.year} data-hill={entry.hill ? "" : undefined}>
+        <li class="stop" id={newYear ? `y${entry.year}` : undefined} data-kind={entry.kind} data-year={entry.year} data-hill={entry.hill ? "" : undefined} data-minor={entry.minor ? "" : undefined}>
           {newYear && <div class:list={["ymark", { "is-now": entry.isNow }]}><span>{entry.year}</span></div>}
           <TimelineEntry entry={entry} lang={lang} side={i % 2 ? "right" : "left"} />
         </li>
@@ -251,13 +251,18 @@ const tail = 2.6;
     }
 
     // ---- playback: walks from card to card, resting long enough to read each
+    // important one and only glancing at the minor ones
     const STRIDE = 2400; // ms from one stop to the next
+    const MINOR_STRIDE = 1800; // and to a minor one
+    const MINOR_REST = 1200;
+    const isMinor = (i: number) => i <= LAST && "minor" in stops[i].dataset;
     const FINALE = 9000; // and from the last card through the sunrise
     const END = LAST + 1;
     /** Walk target `i` as a position: the stops, then the end of the sunrise. */
     const posOf = (i: number) => (i > LAST ? LAST + TAIL : i);
     const button = section.querySelector<HTMLButtonElement>(".play")!;
-    const rests = cards.map((c) => {
+    const rests = cards.map((c, i) => {
+      if (isMinor(i)) return MINOR_REST;
       const words = c.textContent!.trim().split(/\s+/).length;
       return Math.min(6000, Math.max(2200, 1200 + words * 85));
     });
@@ -286,7 +291,7 @@ const tail = 2.6;
       if (Math.abs(window.scrollY - walk.at) > 3) return pause();
       walk.time += dt;
       if (walk.from !== null) {
-        const time = walk.to === END ? FINALE : STRIDE * Math.max(0.5, walk.to - walk.from);
+        const time = walk.to === END ? FINALE : (isMinor(walk.to) ? MINOR_STRIDE : STRIDE) * Math.max(0.5, walk.to - walk.from);
         const t = clamp(walk.time / time);
         const eased = (1 - Math.cos(t * Math.PI)) / 2;
         window.scrollTo({ top: scrollFor(mix(walk.from, posOf(walk.to), eased)), behavior: "instant" });
