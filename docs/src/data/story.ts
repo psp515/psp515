@@ -67,7 +67,7 @@ export const story: StoryScene[] = [
     year: 2026,
     kind: "project",
     shape: "phone",
-    title: { en: "The thesis landed on Google Play", pl: "Inżynierka trafiła do Google Play" },
+    title: { en: "The thesis landed on Google Play", pl: "Praca Inżynierska trafiła do Google Play" },
     text: {
       en: "Senswave, one app for your own MQTT devices. I defended it in 2025 and didn't stop; 1.0 came out in March.",
       pl: "Senswave, jedna aplikacja do własnych urządzeń MQTT. Obroniłem ją w 2025 i nie przestałem; 1.0 wyszło w marcu.",
