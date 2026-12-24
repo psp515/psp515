@@ -33,6 +33,8 @@ export interface Frame {
   reveal: number;
   /** 0 = night, 1 = the sun is up. */
   dawn: number;
+  /** 0..1: clears the plain clouds away, once others take the sky. */
+  clear: number;
   now: number;
 }
 
@@ -45,11 +47,16 @@ export const css = (c: Rgb, alpha = 1) => `rgba(${c.map(Math.round).join(",")},$
 /** Where the river runs: from the foot of the mountain to the sea. */
 const river = (d: number) => Math.sin(d * 0.16) * (1.5 + d * 0.05) + d * 0.02;
 
+/** Radius of the sun, and how far its centre ends up above the horizon. */
+export const sunSize = (h: number) => Math.min(h * 0.075, 74);
+/** On phones it stays half risen, to leave the sky to the text. */
+export const sunRise = (w: number) => (w < 640 ? 0.35 : 1.75);
+
 export function drawSunrise(ctx: CanvasRenderingContext2D, p: Palette, f: Frame) {
   const { w, h, horizon, dawn, reveal } = f;
   const sunX = w * 0.5 + Math.min(w * 0.06, 90);
-  const sunR = Math.min(h * 0.075, 74);
-  const sunY = horizon + sunR * 1.15 - dawn * sunR * 2.9;
+  const sunR = sunSize(h);
+  const sunY = horizon + sunR * (1.15 - dawn * (1.15 + sunRise(w)));
 
   if (p.night && dawn < 0.7) {
     ctx.fillStyle = css(p.sun);
@@ -91,10 +98,10 @@ export function drawSunrise(ctx: CanvasRenderingContext2D, p: Palette, f: Frame)
     ctx.strokeStyle = css(blend(p.sun, p.skyMid, 0.35));
     ctx.lineCap = "round";
     for (let i = 0; i < 9; i++) {
-      const cx = (hash(i, 21) * 1.3 - 0.15) * w + dawn * 24;
+      const cx = (hash(i, 21) * 1.3 - 0.15) * w + dawn * 24 + Math.sin(f.now / 9000 + i) * 16;
       const cy = horizon * (0.3 + 0.56 * hash(i, 22));
       const len = (0.07 + 0.13 * hash(i, 23)) * Math.max(w, 700);
-      ctx.globalAlpha = reveal * dawn * (0.25 + 0.35 * hash(i, 24));
+      ctx.globalAlpha = reveal * dawn * (1 - f.clear) * (0.25 + 0.35 * hash(i, 24));
       for (let k = 0; k < 3; k++) {
         ctx.lineWidth = 2.4 - k * 0.6;
         ctx.beginPath();
@@ -169,6 +176,85 @@ export function drawSunrise(ctx: CanvasRenderingContext2D, p: Palette, f: Frame)
       ctx.stroke();
     }
     last = spot;
+  }
+  ctx.globalAlpha = 1;
+}
+
+export interface Cloud {
+  /** Centre, and the size of the whole patch of sky it takes. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Half the width and height to keep clear in the middle, for text. */
+  clear: [number, number];
+  /** 0..1: how much haze the text needs behind it. */
+  veil: number;
+  seed: number;
+  /** 0..1: streaks gathering out of clear sky. */
+  form: number;
+  /** 0..1: the wind carrying them off again. */
+  leave: number;
+  now: number;
+}
+
+/**
+ * High, thin cloud: long tapering streaks around a breath of haze. There is no
+ * outline on purpose, anything with a contour reads as another mountain here.
+ */
+export function drawCloud(ctx: CanvasRenderingContext2D, p: Palette, c: Cloud) {
+  if (c.form <= 0 || c.leave >= 1) return;
+  const { now, seed } = c;
+  const seen = c.form * (1 - c.leave);
+
+  // haze in the plum of the upper sky, just enough to carry the text
+  const tint = p.night ? blend(p.skyMid, p.ground, 0.48) : blend(p.ground, p.skyTop, 0.12);
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.scale(1, (c.h / c.w) * 1.15);
+  const haze = ctx.createRadialGradient(0, 0, 0, 0, 0, c.w / 2);
+  haze.addColorStop(0, css(tint, 0.66));
+  haze.addColorStop(0.5, css(tint, 0.58));
+  haze.addColorStop(0.78, css(tint, 0.2));
+  haze.addColorStop(1, css(tint, 0));
+  ctx.globalAlpha = seen * c.veil;
+  ctx.fillStyle = haze;
+  ctx.fillRect(-c.w / 2, -c.w / 2, c.w, c.w);
+  ctx.restore();
+
+  const streaks = 20;
+  for (let i = 0; i < streaks; i++) {
+    const r = (n: number) => hash(i, seed * 7 + n);
+    const v = ((i + 0.5) / streaks) * 2 - 1; // -1 top .. 1 bottom
+    const e = Math.min(1, Math.max(0, (c.form - r(1) * 0.45) / 0.55));
+    const come = 1 - (1 - e) ** 3;
+    if (!come) continue;
+
+    let half = c.w * 0.5 * Math.sqrt(1 - v * v * 0.82) * (0.45 + 0.5 * r(2));
+    let x = (r(3) - 0.5) * c.w * 0.3;
+    if (Math.abs(v * c.h * 0.5) < c.clear[1]) {
+      // beside the text there's only room on the flanks
+      half = c.w * (0.05 + 0.07 * r(2));
+      x = (i % 2 ? 1 : -1) * (c.clear[0] + half * (0.95 + 0.5 * r(3)));
+    }
+    // every streak rides the wind at its own pace
+    const pace = 4200 + 4200 * r(4);
+    x += Math.sin(now / pace + r(5) * 6) * (9 + 15 * r(6));
+    x += (come - 1) * (120 + 260 * r(7)) + c.leave * (90 + 260 * r(7));
+    half *= come * (1 + 0.1 * Math.sin(now / (pace * 0.8) + r(8) * 6)) * (1 + 0.5 * c.leave);
+
+    const y = v * c.h * 0.5 + (r(9) - 0.5) * 5;
+    const thick = 1.6 + 3.2 * r(10);
+    // lit from below: warmer and brighter towards the sun
+    const low = (v + 1) / 2;
+    const color = p.night ? blend(blend(p.skyMid, p.sun, 0.45), p.sun, low) : blend([255, 255, 255], p.skyLow, 0.15 + 0.3 * low);
+    ctx.globalAlpha = come * (1 - c.leave) * (0.22 + 0.34 * r(11)) * (p.night ? 1 : 1.5);
+    ctx.fillStyle = css(color);
+    ctx.beginPath();
+    ctx.moveTo(c.x + x - half, c.y + y);
+    ctx.quadraticCurveTo(c.x + x - half * 0.1, c.y + y - thick * 1.5, c.x + x + half, c.y + y);
+    ctx.quadraticCurveTo(c.x + x + half * 0.1, c.y + y + thick * 0.7, c.x + x - half, c.y + y);
+    ctx.fill();
   }
   ctx.globalAlpha = 1;
 }

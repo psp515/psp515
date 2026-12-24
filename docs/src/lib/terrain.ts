@@ -1,5 +1,5 @@
 import { drawRidge, noise, type Point } from "./sketch";
-import { blend, css, drawSunrise, type Palette, type Rgb } from "./sunrise";
+import { blend, css, drawCloud, drawSunrise, type Cloud, type Palette, type Rgb } from "./sunrise";
 
 /**
  * The pencil-line valley behind the home and timeline pages: a camera walking
@@ -22,6 +22,8 @@ export interface View {
   reveal?: number;
   /** 0 = night, 1 = the sun is up over the sea. */
   dawn?: number;
+  /** 0..1: clears the plain clouds from the sky, to make room for others. */
+  clear?: number;
   /** Clock for twinkling and water, in ms. */
   now?: number;
 }
@@ -207,8 +209,8 @@ export function createTerrain(canvas: HTMLCanvasElement, summit = Infinity, hill
   }
 
   function draw(v: View) {
-    const { reveal = 0, dawn = 0, now = 0 } = v;
-    const far = { w, h, horizon: h * v.horizon, eye: v.height, focal: Math.max(h * 0.95, w * 0.5), now };
+    const { reveal = 0, dawn = 0, clear = 0, now = 0 } = v;
+    const far = { w, h, horizon: h * v.horizon, eye: v.height, focal: Math.max(h * 0.95, w * 0.5), clear, now };
     if (!warm) {
       // a first use of gradients costs the GPU a long frame: spend it at load,
       // under the first picture, rather than in the middle of the sunrise
@@ -289,5 +291,5 @@ export function createTerrain(canvas: HTMLCanvasElement, summit = Infinity, hill
 
   readColors();
   resize();
-  return { ctx, draw, spot, elevation, overHill, watch, size: () => ({ w, h }) };
+  return { ctx, draw, spot, elevation, overHill, cloud: (c: Cloud) => drawCloud(ctx, colors, c), watch, size: () => ({ w, h }) };
 }

@@ -58,6 +58,7 @@ const tail = 4;
 
 <script>
   import { createTerrain, SIGHT, type View } from "../lib/terrain";
+  import { sunRise, sunSize } from "../lib/sunrise";
 
   const section = document.querySelector<HTMLElement>(".flight");
   if (section) run(section);
@@ -141,46 +142,53 @@ const tail = 4;
     }
 
     /**
-     * Hobbies as clouds: the wind brings them in from the left one by one. Wide
-     * screens hold all four; on narrow ones the first pair makes way for the
-     * second. `u` is the position past the last stop.
+     * Hobbies as thin clouds: streaks and haze on the canvas, with the text on
+     * top. Wide screens hold all four; on narrow ones the first pair blows away
+     * and makes room for the second. `u` is the position past the last stop.
      */
-    function driftClouds(u: number, box: DOMRect, horizon: number, now: number) {
+    function drawClouds(u: number, box: DOMRect, horizon: number, now: number) {
       const width = box.width;
-      const sky = horizon - box.top;
       const all = width >= 1060;
       const stacked = width < 640;
-      const headRoom = 52;
-      // [x, y] of each cloud's centre, as shares of the free sky
-      const wide = [[0.135, 0.63], [0.375, 0.3], [0.635, 0.27], [0.87, 0.58]];
+      const top = skyHead.offsetHeight + 4;
+      // the text stays clear of the horizon, on phones of the sun as well
+      const sun = stacked ? sunSize(window.innerHeight) * (1 + sunRise(width)) : 0;
+      const free = horizon - box.top - top - sun;
+      const cw = Math.min(460, width * (all ? 0.31 : stacked ? 1.12 : 0.54));
+      const ch = Math.min(172, stacked ? free * 0.54 : free * 0.55);
+      // centres, as shares of the width and the free sky
+      const wide = [[0.14, 0.56], [0.38, 0.3], [0.64, 0.27], [0.865, 0.54]];
       clouds.forEach((el, i) => {
         const pair = all ? 0 : Math.floor(i / 2);
-        const inAt = all ? 1.7 + i * 0.2 : 1.7 + pair * 1.35 + (i % 2) * 0.17;
-        const come = ease(clamp((u - inAt) / 0.5));
-        const go = all || pair ? 0 : ease(clamp((u - 2.95 - (1 - (i % 2)) * 0.08) / 0.4));
-        el.style.opacity = come > 0 && go < 1 ? "1" : "0";
-        if (!come || go === 1) return;
+        const starts = all ? 1.6 + i * 0.15 : 1.6 + pair * 1.35 + (i % 2) * 0.15;
+        const form = clamp((u - starts) / 0.75);
+        const leave = all || pair ? 0 : ease(clamp((u - 2.9 - (i % 2) * 0.08) / 0.45));
+        const text = ease(clamp((form - 0.5) / 0.5)) * clamp(1 - leave * 2);
+        el.style.opacity = text.toFixed(3);
+        if (!form || leave === 1) return;
 
-        const cw = el.offsetWidth;
-        const ch = el.offsetHeight;
-        const free = sky - headRoom;
-        const scale = stacked ? Math.min(1, free / (ch * 1.86)) : Math.min(1, (width * (all ? 0.235 : 0.44)) / cw);
-        let x: number;
-        let y: number;
-        if (all) {
-          x = wide[i][0] * width;
-          y = headRoom + Math.max((ch * scale) / 2, wide[i][1] * free);
-        } else if (stacked) {
-          x = i % 2 ? width - (cw * scale) / 2 - 4 : (cw * scale) / 2 + 4;
-          y = headRoom + (i % 2 ? free - ch * scale * 0.52 : ch * scale * 0.46);
-        } else {
-          x = width * (i % 2 ? 0.74 : 0.27);
-          y = headRoom + free * (i % 2 ? 0.36 : 0.55);
-        }
-        const away = width * 0.6 + cw;
-        x += (come - 1) * away + go * away + Math.sin(now / 3600 + i * 1.7) * (stacked ? 5 : 13);
-        y += Math.sin(now / 2700 + i * 2.3) * 4;
-        el.style.transform = `translate(${(x - cw / 2).toFixed(1)}px, ${(y - ch / 2).toFixed(1)}px) scale(${scale.toFixed(3)})`;
+        let [x, y] = wide[i];
+        if (stacked) [x, y] = [0.5, i % 2 ? 0.76 : 0.26];
+        else if (!all) [x, y] = i % 2 ? [0.74, 0.3] : [0.27, 0.56];
+        const veil = mix(0.45, 1, clamp((y - 0.25) / 0.3)); // the sky is dark enough further up
+        x = x * width + Math.sin(now / 7000 + i * 0.8) * (stacked ? 3 : 9);
+        y = top + y * free + Math.sin(now / 4600 + i * 1.9) * 2.5;
+
+        terrain.cloud({
+          x: x + box.left,
+          y: y + box.top,
+          w: cw,
+          h: ch,
+          clear: [el.offsetWidth / 2, el.offsetHeight / 2 + 4],
+          veil,
+          seed: i + 2,
+          form,
+          leave,
+          now,
+        });
+        // the text settles in with the last of the streaks, and goes with them
+        const shift = (text - 1) * 26 + leave * 70;
+        el.style.transform = `translate(${(x + shift - el.offsetWidth / 2).toFixed(1)}px, ${(y - el.offsetHeight / 2).toFixed(1)}px)`;
       });
       skyHead.style.opacity = clamp((u - 1.6) / 0.3).toFixed(3);
     }
@@ -221,10 +229,11 @@ const tail = 4;
         aim: climb,
         reveal: top,
         dawn,
+        clear: clamp((pos - LAST - 1.6) / 0.7),
         now,
       };
       terrain.draw(view);
-      driftClouds(pos - LAST, box, h * view.horizon, now);
+      drawClouds(pos - LAST, box, h * view.horizon, now);
 
       // where an open card rests, in canvas coordinates
       const restY = box.top + (box.height - 56) / 2;

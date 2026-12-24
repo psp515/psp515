@@ -1,7 +1,7 @@
 ---
 /**
- * Off-hours list. Inside Flight.astro's walk each hobby is a cloud drifting
- * over the sunrise; in the plain list it is a normal section.
+ * Off-hours list. In Flight.astro's walk each hobby is the text of a cloud over
+ * the sunrise; in the plain list it is a normal section.
  */
 import type { Lang } from "../data/types";
 import { hobbies } from "../data/hobbies";
@@ -12,13 +12,6 @@ interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
-
-// two hand-drawn outlines, the second one mirrored by CSS on every other cloud
-const outlines = [
-  "M44 152C14 152 4 126 18 108 2 88 22 64 48 70 52 36 94 20 122 42 142 10 194 10 208 46 236 30 270 54 263 84 292 90 298 126 274 140 268 149 260 152 250 152Z",
-  "M40 152C10 150 6 118 24 106 12 78 36 58 60 66 70 30 112 26 130 46 156 8 212 20 216 54 246 44 272 66 264 92 294 100 290 140 262 150 256 152 250 152 246 152Z",
-];
-const folds = "M58 84c4-10 14-16 25-14M136 56c6-10 18-15 30-12M224 74c9-3 18 0 23 7M34 128c5 7 13 10 21 10M252 138c7-1 11-4 13-9";
 ---
 
 <section class="offhours">
@@ -27,15 +20,11 @@ const folds = "M58 84c4-10 14-16 25-14M136 56c6-10 18-15 30-12M224 74c9-3 18 0 2
     <p>{offHoursHead.sub[lang]}</p>
   </div>
   <ul class="hobbies">
-    {hobbies.map((h, i) => {
+    {hobbies.map((h) => {
       const icon = hobbyIcons[h.icon as keyof typeof hobbyIcons];
       return (
         <li>
-          <svg class="cloud" viewBox="0 0 300 166" aria-hidden="true">
-            <path class="puff" d={outlines[i % outlines.length]} />
-            <path class="fold" d={folds} />
-          </svg>
-          <svg class="icon" viewBox={icon.viewBox} aria-hidden="true" set:html={icon.body} />
+          <svg viewBox={icon.viewBox} aria-hidden="true" set:html={icon.body} />
           <div>
             <h3>{h.title[lang]}</h3>
             <p>{h.text[lang]}</p>
